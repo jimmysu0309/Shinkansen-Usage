@@ -6,40 +6,85 @@ See the translation usage of all your [Shinkansen](https://github.com/jimmysu030
 
 You host the server yourself. The data stays in your own account and the author cannot see it. Cloudflare's free plan is enough for personal use.
 
-## Set up (Cloudflare)
+## Set up
+
+You need a [Cloudflare](https://dash.cloudflare.com/sign-up) account and a [GitHub](https://github.com/signup) account. Both are free.
+
+**1. Prepare a token.** The token is the password of this server, and you choose it. Generate 24 or more letters and digits with a password manager, without spaces, and save it. It has nothing to do with your translation API key.
+
+**2. Press the button and sign in to Cloudflare.**
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/jimmysu0309/Shinkansen-Usage)
 
-1. Press the button and sign in to Cloudflare and GitHub
-2. When asked for `USAGE_TOKEN`, paste a random string of at least 16 characters and keep a copy
-3. When it is deployed, note the address, for example `https://shinkansen-usage.your-name.workers.dev`
+**3. Fill in two fields, then press Deploy.** Leave everything else as it is. Protection with Cloudflare Access must stay off, or Shinkansen cannot connect.
 
-The database is created automatically.
+- **Git account**: choose your GitHub account. The first time, follow the page to connect GitHub
+- **USAGE_TOKEN**: paste your token
 
-If the page says it cannot fetch the repository contents, your network has usually used up GitHub's anonymous request limit (60 per hour, shared by every device on that network). Wait up to an hour and try again, switch networks (a phone hotspot, for example), or deploy from the command line as shown below.
+**4. Open your server.** When it is deployed, open the project under Workers & Pages in Cloudflare and press Visit at the top right. Enter the token. If you see "No records in this period", it works.
+
+**5. Copy that address**, which looks like `https://shinkansen-usage.your-name.workers.dev`. You need it next.
+
+## Connect Shinkansen
+
+On each device, open Shinkansen settings → Usage history → Usage across devices. Enter the address, the same token and a name for this device, then press Link. Records already on that device are uploaded too.
+
+The Usage history tab in Shinkansen can then show all devices or a single one. You can also open the server address in a browser, where you can delete a device's data.
+
+## Let an AI set it up
+
+Paste this into an AI tool that can run commands on your computer, such as Claude Code or Codex:
+
+```text
+Read AGENTS.md in https://github.com/jimmysu0309/Shinkansen-Usage and follow it to deploy the server to my Cloudflare account.
+Stop when I need to sign in or enter the token and let me do it myself. Do not ask me to paste the token to you.
+```
+
+This way does not need a GitHub account.
+
+## Problems
+
+| What you see | What to do |
+|---|---|
+| The deploy page cannot fetch the repository contents | Your network has used up GitHub's request limit for now. Wait up to an hour, or switch networks (a phone hotspot, for example) |
+| Wrong token | Paste the token again without extra spaces. If it still fails, change it as shown below |
+| `USAGE_TOKEN is missing or shorter than 16 characters` | The server has no token, or it is too short. Change it as shown below |
+| Shinkansen says this is not a compatible usage server | Enter the address only up to `.workers.dev` |
+| Shinkansen cannot reach the server | Open the address in a browser. If Cloudflare asks you to sign in first, Cloudflare Access is on: turn it off |
 
 <details>
-<summary>Deploy from the command line</summary>
+<summary>Forgot the token, or want to change it</summary>
 
-```bash
-git clone https://github.com/jimmysu0309/Shinkansen-Usage
-cd Shinkansen-Usage
-npm install
-npx wrangler login
-npm run deploy
-npx wrangler secret put USAGE_TOKEN
+1. In Cloudflare, open the project under Workers & Pages → Settings
+2. Find `USAGE_TOKEN` in the variables and secrets section, press the pencil icon, enter a new token, then save and deploy. If it is not there, add a variable of type Secret named `USAGE_TOKEN`
+3. On each device, enter the new token under Usage across devices and press Update settings
+
+The old token stops working immediately. Uploaded data is kept.
+
+</details>
+
+<details>
+<summary>Update to a new version</summary>
+
+Your server is a separate copy. It does not update by itself, and it keeps working without updates. To update, paste this to an AI:
+
+```text
+Read AGENTS.md in https://github.com/jimmysu0309/Shinkansen-Usage and follow its "Update" section to update my usage server.
 ```
 
 </details>
 
-## Connect Shinkansen
+<details>
+<summary>Remove the server</summary>
 
-On each device, open Shinkansen settings → Usage → Usage across devices. Enter the server address, the token and a device name, then press Link. Records already on that device are uploaded too.
+1. Unlink each device under Usage across devices
+2. In Cloudflare, open the project under Workers & Pages → Settings → Delete at the bottom
+3. Delete the D1 database `shinkansen-usage` under Storage & databases. The data cannot be recovered
+4. Delete the copy that was created in your GitHub account
 
-You can then see the result in two places:
+Each device keeps its own usage records.
 
-- **The Usage tab in Shinkansen**: choose all devices or a single one
-- **The server address**: open it in a browser and enter the token. You can also delete a device's data here
+</details>
 
 ## What is uploaded
 
@@ -47,7 +92,28 @@ Time, domain, model, token counts, estimated cost and segment count. Full addres
 
 Clearing records in Shinkansen only clears that device. Delete the server's copy on the server page.
 
-## Without Cloudflare
+## Advanced
+
+<details>
+<summary>Deploy from the command line</summary>
+
+Requires [Node.js](https://nodejs.org/) 22.19 or later.
+
+```bash
+git clone https://github.com/jimmysu0309/Shinkansen-Usage
+cd Shinkansen-Usage
+npm ci
+npx wrangler login
+npm run deploy
+npx wrangler secret put USAGE_TOKEN
+```
+
+The last command asks for your token. What you type is not shown.
+
+</details>
+
+<details>
+<summary>Without Cloudflare</summary>
 
 Shinkansen can connect to any server that follows the [API document](docs/API.md). [`examples/node-server.mjs`](examples/node-server.mjs) is a working example that only needs Node.js:
 
@@ -55,17 +121,22 @@ Shinkansen can connect to any server that follows the [API document](docs/API.md
 USAGE_TOKEN=<at least 16 characters> node examples/node-server.mjs
 ```
 
-Use `tools/check-server.mjs` to check whether your own server follows the document.
+Put HTTPS in front of it so that other devices can connect. Use `tools/check-server.mjs` to check whether your own server follows the document.
 
-## Development
+</details>
+
+<details>
+<summary>Development</summary>
 
 ```bash
-npm install
+npm ci
 npm test
 npm run typecheck
 cp .dev.vars.example .dev.vars   # set USAGE_TOKEN
 npm run dev
 ```
+
+</details>
 
 ## License
 

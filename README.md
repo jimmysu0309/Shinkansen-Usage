@@ -6,40 +6,85 @@
 
 伺服器是你自己架的，資料存在你自己的帳號裡，作者看不到。Cloudflare 免費方案的額度對個人用量足夠。
 
-## 架設（Cloudflare）
+## 架設
+
+需要 [Cloudflare](https://dash.cloudflare.com/sign-up) 與 [GitHub](https://github.com/signup) 帳號，兩個都可以免費註冊。
+
+**1. 先準備一組 token。** token 就是這台伺服器的密碼，由你自己決定。用密碼管理器產生 24 個以上的英文字母與數字，不要有空格，存起來備用。它跟翻譯用的 API Key 無關。
+
+**2. 按下按鈕，登入 Cloudflare。**
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/jimmysu0309/Shinkansen-Usage)
 
-1. 按上面的按鈕，登入 Cloudflare 與 GitHub
-2. 畫面要求 `USAGE_TOKEN` 時，貼上一組 16 字元以上的隨機字串，並另外記下來
-3. 部署完成後，記下網址，例如 `https://shinkansen-usage.你的名稱.workers.dev`
+**3. 只填兩個地方，再按「部署」。** 其他欄位都不用改，「使用 Cloudflare Access 進行保護」要保持關閉，否則 Shinkansen 連不上。
 
-資料庫會自動建立。
+- **Git 帳戶**：選你的 GitHub 帳號。第一次使用要先照畫面連結 GitHub
+- **USAGE_TOKEN**：貼上剛才的 token
 
-如果畫面顯示「無法取得存放庫內容」，通常是你的網路用完了 GitHub 的匿名查詢額度（每小時 60 次，同一個網路的裝置共用）。最多等一小時再試，或換個網路（例如手機熱點），也可以改用下面的指令部署。
+**4. 打開你的伺服器。** 部署完成後，在 Cloudflare 的「Workers 和 Pages」點進這個專案，按右上角的「造訪」。輸入 token 後看到「這段期間沒有紀錄」就是成功了。
+
+**5. 複製這個網址**，類似 `https://shinkansen-usage.你的名稱.workers.dev`，下一步會用到。
+
+## 連接 Shinkansen
+
+在每台裝置上打開 Shinkansen 設定 →「用量紀錄」→「跨裝置用量」，填入網址、同一組 token 與這台裝置的名稱，按「連結」。這台裝置原有的紀錄會一併上傳。
+
+之後在 Shinkansen 的「用量紀錄」就能看全部裝置或某一台。用瀏覽器打開伺服器網址也看得到，還能刪除某台裝置的資料。
+
+## 請 AI 幫你架設
+
+把這段貼給能在你電腦上執行指令的 AI 工具（例如 Claude Code、Codex）：
+
+```text
+請讀 https://github.com/jimmysu0309/Shinkansen-Usage 的 AGENTS.md，照著幫我部署到我的 Cloudflare 帳號。
+需要登入或輸入 token 時停下來，讓我自己操作。不要叫我把 token 貼給你。
+```
+
+用這個方式不需要 GitHub 帳號。
+
+## 遇到問題
+
+| 狀況 | 做法 |
+|---|---|
+| 部署頁顯示「無法取得存放庫內容」 | 你的網路暫時用完了 GitHub 的查詢次數。最多等一小時，或換個網路（例如手機熱點）再試 |
+| token 不正確 | 重新貼上 token，前後不要多出空格。還是不行就換一組，見下方 |
+| `USAGE_TOKEN is missing or shorter than 16 characters` | 伺服器沒設 token，或少於 16 個字元。照下方換一組 |
+| Shinkansen 說這不是相容的用量伺服器 | 網址只填到 `.workers.dev` |
+| Shinkansen 說連不上伺服器 | 用瀏覽器打開網址。如果先跳出 Cloudflare 的登入畫面，就是打開了 Cloudflare Access，把它關掉 |
 
 <details>
-<summary>用指令部署</summary>
+<summary>忘記或想更換 token</summary>
 
-```bash
-git clone https://github.com/jimmysu0309/Shinkansen-Usage
-cd Shinkansen-Usage
-npm install
-npx wrangler login
-npm run deploy
-npx wrangler secret put USAGE_TOKEN
+1. 在 Cloudflare 的「Workers 和 Pages」點進這個專案 →「設定」
+2. 在「執行時變數與機密」找到 `USAGE_TOKEN`，按鉛筆圖示，填入新的 token 後儲存並部署。沒有這一項就按「新增變數」，類型選「秘密」，名稱填 `USAGE_TOKEN`
+3. 在每台裝置的「跨裝置用量」填入新的 token，按「更新設定」
+
+舊 token 會立刻失效，已上傳的資料不受影響。
+
+</details>
+
+<details>
+<summary>更新到新版</summary>
+
+你的伺服器是一份獨立的副本，不會自動更新，不更新也能繼續用。想更新時把這段貼給 AI：
+
+```text
+請讀 https://github.com/jimmysu0309/Shinkansen-Usage 的 AGENTS.md，照「Update」一節更新我的用量伺服器。
 ```
 
 </details>
 
-## 連接 Shinkansen
+<details>
+<summary>移除伺服器</summary>
 
-在每台裝置上打開 Shinkansen 設定 →「用量紀錄」→「跨裝置用量」，填入伺服器網址、token 與裝置名稱，按「連結」。這台裝置原有的紀錄會一併上傳。
+1. 在每台裝置的「跨裝置用量」按「解除連結」
+2. 在 Cloudflare 的「Workers 和 Pages」點進這個專案 →「設定」→ 最下方的「刪除」
+3. 在「儲存空間和資料庫」→「D1 SQLite 資料庫」刪除 `shinkansen-usage`。資料刪掉後無法復原
+4. 刪除 GitHub 上自動建立的那份副本
 
-之後可以在兩個地方看：
+各裝置自己的用量紀錄不受影響。
 
-- **Shinkansen 用量紀錄分頁**：選「全部裝置」或某一台
-- **伺服器網址**：用瀏覽器打開，輸入 token。在這裡也能刪除某台裝置的資料
+</details>
 
 ## 會上傳什麼
 
@@ -47,7 +92,28 @@ npx wrangler secret put USAGE_TOKEN
 
 在 Shinkansen 按「清除紀錄」只清那台裝置，伺服器上的要到伺服器網頁刪除。
 
-## 不想用 Cloudflare
+## 進階
+
+<details>
+<summary>用指令部署</summary>
+
+需要 [Node.js](https://nodejs.org/) 22.19 以上。
+
+```bash
+git clone https://github.com/jimmysu0309/Shinkansen-Usage
+cd Shinkansen-Usage
+npm ci
+npx wrangler login
+npm run deploy
+npx wrangler secret put USAGE_TOKEN
+```
+
+最後一行會請你輸入 token，畫面上不會顯示內容。
+
+</details>
+
+<details>
+<summary>不想用 Cloudflare</summary>
 
 Shinkansen 可以連任何照 [API 規格](docs/API.zh-TW.md) 做的伺服器。[`examples/node-server.mjs`](examples/node-server.mjs) 是可以直接跑的範例，只需要 Node.js：
 
@@ -55,17 +121,22 @@ Shinkansen 可以連任何照 [API 規格](docs/API.zh-TW.md) 做的伺服器。
 USAGE_TOKEN=<至少 16 字元> node examples/node-server.mjs
 ```
 
-自己寫的伺服器可以用 `tools/check-server.mjs` 檢查是否符合規格。
+其他裝置要連進來，請在前面加上 HTTPS。自己寫的伺服器可以用 `tools/check-server.mjs` 檢查是否符合規格。
 
-## 開發
+</details>
+
+<details>
+<summary>開發</summary>
 
 ```bash
-npm install
+npm ci
 npm test
 npm run typecheck
 cp .dev.vars.example .dev.vars   # 填入 USAGE_TOKEN
 npm run dev
 ```
+
+</details>
 
 ## 授權
 

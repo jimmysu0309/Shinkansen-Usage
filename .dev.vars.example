@@ -1,2 +1,2 @@
-# Access token shared by all your devices. Use a long random string (at least 16 characters).
+# The password of your server, chosen by you. Use 24 or more letters and digits without spaces (at least 16 characters).
 USAGE_TOKEN=""

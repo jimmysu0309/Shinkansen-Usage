@@ -15,7 +15,7 @@
   "cloudflare": {
     "bindings": {
       "USAGE_TOKEN": {
-        "description": "Access token shared by all your devices. Paste a long random string (at least 16 characters) and keep a copy: you will enter it in Shinkansen."
+        "description": "The password of your server, chosen by you. Use 24 or more letters and digits without spaces, and save a copy: you will enter it on every device. ／ 伺服器的密碼，由你自己決定。請用 24 個以上的英文字母與數字，不要有空格，並存起來：每台裝置都要填。"
       }
     }
   },
