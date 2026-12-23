@@ -42,7 +42,7 @@ You need a [Cloudflare](https://dash.cloudflare.com/sign-up) account and a [GitH
 
 On each device, open Shinkansen settings → Usage history → Usage across devices. Enter the address, the same token and a name for this device, then press Link. Records already on that device are uploaded too.
 
-The Usage history tab in Shinkansen can then show all devices or a single one. You can also open the server address in a browser, where you can delete a device's data.
+The Usage history tab in Shinkansen can then show all devices or a single one. You can also open the server address in a browser for trend charts, every single record, search and filters, and CSV export. You can delete the data of one device or of all devices there too.
 
 ## Problems
 
@@ -91,6 +91,8 @@ Each device keeps its own usage records.
 ## What is uploaded
 
 Time, domain, model, token counts, estimated cost and segment count. Full addresses and titles are included only if you turn that option on. API keys, source text and translations are never uploaded.
+
+When the usage page shows New Taiwan dollars, the server looks up the exchange rate at open.er-api.com. No usage data is sent.
 
 Clearing records in Shinkansen only clears that device. Delete the server's copy on the server page.
 

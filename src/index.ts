@@ -182,10 +182,25 @@ async function remove(url: URL, env: Env): Promise<Response> {
   return json({ deleted: r.meta.changes });
 }
 
+// 用量網頁顯示台幣時用的匯率。不屬於 API 規格，只給自己的網頁用。
+// 由伺服器去抓：網頁就不必連到別的網站，CSP 維持只能連自己。
+async function exchangeRate(): Promise<Response> {
+  try {
+    const r = await fetch('https://open.er-api.com/v6/latest/USD', { signal: AbortSignal.timeout(4000), cf: { cacheTtl: 43200, cacheEverything: true } });
+    const rate = Number(((await r.json()) as any)?.rates?.TWD);
+    if (r.ok && Number.isFinite(rate) && rate > 0) return json({ rate });
+  } catch (e) { console.warn('[shinkansen-usage] exchange rate', e); }
+  throw new ApiError(502, 'RATE_UNAVAILABLE', 'Could not get the exchange rate');
+}
+
 async function route(req: Request, env: Env): Promise<Response> {
   const url = new URL(req.url);
   if (url.pathname === '/' && req.method === 'GET') return page();
   if (url.pathname === '/app.js' && req.method === 'GET') return script();
+  if (url.pathname === '/rate' && req.method === 'GET') {
+    await authorize(req, env);
+    return exchangeRate();
+  }
   if (!url.pathname.startsWith('/v1/')) throw new ApiError(404, 'NOT_FOUND', 'Not found');
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   await authorize(req, env);

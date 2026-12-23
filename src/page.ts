@@ -1,5 +1,7 @@
-// 用量網頁：token 只存在這個分頁的 sessionStorage，資料由頁面自己呼叫 GET /v1/usage 取得。
-// 畫面上的文字都用 textContent 放進去（標題、裝置名稱來自外部），不組 HTML 字串。
+// 用量網頁的版面與樣式，程式在 page-script.ts。token 只存在這個分頁的 sessionStorage，
+// 資料由頁面自己呼叫 GET /v1/usage 取得。文字由程式依瀏覽器語言填入（data-t、data-aria）。
+
+import { JS } from './page-script';
 
 const HTML = `<!DOCTYPE html>
 <html lang="en">
@@ -8,157 +10,124 @@ const HTML = `<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shinkansen Usage</title>
 <style>
-:root { color-scheme: light dark; --fg: #1d1d1f; --sub: #6e6e73; --bg: #f5f5f7; --card: #fff; --line: #e3e3e6; --accent: #0066cc; --bad: #c9252d; }
-@media (prefers-color-scheme: dark) { :root { --fg: #f5f5f7; --sub: #a1a1a6; --bg: #161617; --card: #232325; --line: #38383b; --accent: #4da3ff; --bad: #ff6961; } }
+:root { color-scheme: light dark; --fg: #1d1d1f; --sub: #6e6e73; --bg: #f5f5f7; --card: #fff; --line: #e3e3e6; --accent: #0066cc; --bad: #c9252d; --chart: #257de0; }
+@media (prefers-color-scheme: dark) { :root { --fg: #f5f5f7; --sub: #a1a1a6; --bg: #161617; --card: #232325; --line: #38383b; --accent: #4da3ff; --bad: #ff6961; --chart: #338ced; } }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, sans-serif; }
-main { max-width: 860px; margin: 0 auto; padding: 28px 16px 64px; }
-h1 { font-size: 22px; margin: 0 0 20px; }
+main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 22px; margin: 0 0 16px; }
 h2 { font-size: 15px; margin: 28px 0 8px; }
-form, .bar { display: flex; gap: 8px; flex-wrap: wrap; }
-input, select, button { font: inherit; color: inherit; height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
-input { flex: 1; min-width: 180px; }
-button { cursor: pointer; }
+form, .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+input, select, button { font: inherit; color: inherit; height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); min-width: 0; }
+form input, #search { flex: 1; min-width: 180px; }
+button { cursor: pointer; white-space: nowrap; }
+button:disabled { opacity: .45; cursor: default; }
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-button.del { height: 28px; padding: 0 10px; font-size: 13px; color: var(--bad); }
-.total { margin: 24px 0 4px; font-size: 40px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.del { color: var(--bad); }
+td .del { height: 28px; font-size: 13px; display: block; margin-left: auto; }
+.when { display: inline-flex; align-items: center; gap: 4px; border: 0; margin: 0; padding: 0; }
+.when select { padding: 0 4px; }
+#model, #device { width: 170px; }
+.seg { display: inline-flex; }
+.seg button { border-radius: 0; margin-left: -1px; }
+.seg button:first-child { border-radius: 8px 0 0 8px; margin-left: 0; }
+.seg button:last-child { border-radius: 0 8px 8px 0; }
+.seg button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #fff; }
+@media (prefers-color-scheme: dark) { button.primary, .seg button[aria-pressed=true] { color: #10243a; } }
 .sub { color: var(--sub); }
 .err { color: var(--bad); }
-.scroll { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 16px 0 8px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+.card b { display: block; font-size: 24px; font-weight: 600; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card span, #rate, .cap { font-size: 13px; color: var(--sub); }
+#charts { position: relative; touch-action: pan-y; }
+#charts svg { display: block; }
+#charts text { font-size: 11px; fill: var(--sub); font-variant-numeric: tabular-nums; }
+.grid { stroke: var(--line); }
+.line { fill: none; stroke: var(--chart); stroke-width: 2; stroke-linejoin: round; }
+.area { fill: var(--chart); opacity: .1; }
+.dot { fill: var(--chart); }
+.ring { stroke: var(--card); stroke-width: 2; }
+.cross { stroke: var(--sub); }
+#tip { position: absolute; top: 4px; z-index: 1; pointer-events: none; white-space: nowrap; font-size: 13px; padding: 6px 10px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 2px 10px #0003; }
+#tip div:first-child { color: var(--sub); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+.two > div { min-width: 0; }
+.scroll { overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+.two .scroll { max-height: 420px; }
 table { width: 100%; border-collapse: collapse; }
-td, th { padding: 8px 12px; text-align: left; border-top: 1px solid var(--line); white-space: nowrap; }
+td, th { padding: 8px 12px; text-align: left; border-top: 1px solid var(--line); white-space: nowrap; vertical-align: top; }
 tr:first-child th { border-top: 0; }
 th { font-size: 13px; font-weight: 500; color: var(--sub); }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 .name { white-space: normal; overflow-wrap: anywhere; min-width: 140px; }
+#t-detail .name { min-width: 220px; }
+.model { max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+.url { display: block; font-size: 13px; color: var(--sub); }
+a { color: var(--accent); }
+.tag { font-size: 12px; color: var(--sub); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; margin-right: 6px; }
+#pager { justify-content: center; margin-top: 12px; }
+#danger { margin-top: 32px; }
+@media (max-width: 720px) {
+  .cards, .two { grid-template-columns: minmax(0, 1fr); }
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .when { width: 100%; }
+  .when input { flex: 1; }
+  #model, #device { width: auto; flex: 1; }
+  #search { flex-basis: 100%; }
+}
 </style>
 </head>
 <body>
 <main>
 <h1>Shinkansen Usage</h1>
-<form id="login"><input id="token" type="password" autocomplete="current-password"><button class="primary" id="open"></button></form>
-<p id="msg" role="status"></p>
+<form id="login"><input id="token" type="password" autocomplete="current-password" data-aria="token"><button class="primary" data-t="open"></button></form>
 <div id="app" hidden>
-  <div class="bar"><select id="range"></select><button id="reload"></button><button id="logout"></button></div>
-  <div class="total" id="total"></div>
-  <div class="sub" id="summary"></div>
-  <h2 id="h-device"></h2><div class="scroll"><table id="t-device"></table></div>
-  <h2 id="h-model"></h2><div class="scroll"><table id="t-model"></table></div>
-  <h2 id="h-day"></h2><div class="scroll"><table id="t-day"></table></div>
+  <div class="bar">
+    <select id="range" data-aria="range"></select>
+    <span class="when"><span class="sub" data-t="from"></span><input type="date" id="from-date" data-aria="from day"><select id="from-hour" data-aria="from hour"></select>:<select id="from-min" data-aria="from minute"></select></span>
+    <span class="when"><span class="sub" data-t="to"></span><input type="date" id="to-date" data-aria="to day"><select id="to-hour" data-aria="to hour"></select>:<select id="to-min" data-aria="to minute"></select></span>
+    <button id="to-now" data-t="now"></button>
+  </div>
+  <div class="bar">
+    <input id="search" type="search" autocomplete="off" data-aria="search">
+    <select id="model" data-aria="model"></select>
+    <select id="device" data-aria="device"></select>
+  </div>
+  <div class="bar">
+    <span class="seg" role="group" data-aria="gran"><button data-gran="day" data-t="gDay"></button><button data-gran="week" data-t="gWeek"></button><button data-gran="month" data-t="gMonth"></button></span>
+    <span class="seg" role="group" data-aria="currency" id="currency"><button data-currency="TWD">TWD</button><button data-currency="USD">USD</button></span>
+    <button id="reload" data-t="reload"></button>
+    <button id="csv" data-t="csv"></button>
+    <button id="logout" data-t="logout"></button>
+  </div>
+</div>
+<p id="msg" role="status"></p>
+<div id="data" hidden>
+  <div class="cards">
+    <div class="card"><b id="s-cost"></b><span data-t="total"></span></div>
+    <div class="card"><b id="s-tokens"></b><span data-t="tokens"></span></div>
+    <div class="card"><b id="s-count"></b><span data-t="count"></span></div>
+    <div class="card"><b id="s-model"></b><span data-t="topModel"></span></div>
+  </div>
+  <div id="rate"><span id="rate-text"></span><a id="rate-link" href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer">Exchange Rate API</a></div>
+  <div class="card" data-records style="margin-top:8px"><div id="charts"><div class="cap" data-t="cost"></div><div id="c-cost"></div><div class="cap" data-t="tokens"></div><div id="c-tokens"></div><div id="tip" hidden></div></div></div>
+  <h2 data-t="device"></h2><div class="scroll"><table id="t-device"></table></div>
+  <div class="two" data-records>
+    <div><h2 data-t="model"></h2><div class="scroll"><table id="t-model"></table></div></div>
+    <div><h2 id="h-day"></h2><div class="scroll"><table id="t-day"></table></div></div>
+  </div>
+  <div data-records>
+    <h2 id="h-detail" data-t="detail"></h2><div class="scroll"><table id="t-detail"></table></div>
+    <div class="bar" id="pager"><button id="prev" data-t="prev"></button><span class="sub" id="page-info"></span><button id="next" data-t="next"></button></div>
+  </div>
+  <div id="danger"><button class="del" id="del-all" data-t="delAll"></button></div>
 </div>
 </main>
 <script src="/app.js"></script>
 </body>
 </html>`;
-
-const JS = `(() => {
-const zh = /^zh\\b/i.test(navigator.language);
-const T = zh ? {
-  token: '存取 token', open: '開啟', reload: '重新載入', logout: '登出', month: '本月', d7: '最近 7 天', d30: '最近 30 天', all: '全部',
-  device: '裝置', model: '模型', day: '日期', cost: '費用（USD）', tokens: '計費 Tokens', count: '翻譯次數', last: '最後上傳', del: '刪除',
-  loading: '載入中⋯', bad: 'token 不正確', fail: '載入失敗：', empty: '這段期間沒有紀錄',
-  sum: (n, t) => n + ' 次翻譯，' + t + ' 計費 Tokens',
-  confirm: (n) => '要從伺服器刪除「' + n + '」的所有用量紀錄嗎？此操作無法復原。',
-} : {
-  token: 'Access token', open: 'Open', reload: 'Reload', logout: 'Log out', month: 'This month', d7: 'Last 7 days', d30: 'Last 30 days', all: 'All time',
-  device: 'Device', model: 'Model', day: 'Date', cost: 'Cost (USD)', tokens: 'Billed tokens', count: 'Translations', last: 'Last upload', del: 'Delete',
-  loading: 'Loading…', bad: 'Wrong token', fail: 'Could not load: ', empty: 'No records in this period',
-  sum: (n, t) => n + ' translations, ' + t + ' billed tokens',
-  confirm: (n) => 'Delete all usage records of "' + n + '" from the server? This cannot be undone.',
-};
-const $ = (id) => document.getElementById(id);
-document.documentElement.lang = zh ? 'zh-Hant' : 'en';
-$('token').placeholder = T.token; $('token').setAttribute('aria-label', T.token);
-$('open').textContent = T.open; $('reload').textContent = T.reload; $('logout').textContent = T.logout;
-$('h-device').textContent = T.device; $('h-model').textContent = T.model; $('h-day').textContent = T.day;
-$('range').setAttribute('aria-label', T.day);
-for (const k of ['month', 'd7', 'd30', 'all']) $('range').add(new Option(T[k], k));
-
-const KEY = 'shinkansen-usage-token';
-let token = sessionStorage.getItem(KEY) || '';
-let seq = 0;
-
-async function api(path, method) {
-  const r = await fetch(path, { method: method || 'GET', headers: { Authorization: 'Bearer ' + token } });
-  const b = await r.json().catch(() => ({}));
-  if (!r.ok) { const e = new Error(b.message || 'HTTP ' + r.status); e.status = r.status; throw e; }
-  return b;
-}
-function since(k) {
-  const d = new Date(); d.setHours(0, 0, 0, 0);
-  if (k === 'all') return 0;
-  if (k === 'month') d.setDate(1); else d.setDate(d.getDate() - (k === 'd7' ? 6 : 29));
-  return d.getTime();
-}
-const money = (n) => '$' + n.toFixed(n < 1 ? 4 : 2);
-const compact = (n) => n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'K' : String(n);
-const dayOf = (ts) => { const d = new Date(ts); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-
-function group(records, keyOf) {
-  const m = new Map();
-  for (const r of records) {
-    const k = keyOf(r); let g = m.get(k);
-    if (!g) m.set(k, g = { key: k, cost: 0, tokens: 0, count: 0 });
-    g.cost += r.billedCostUSD || 0; g.tokens += (r.billedInputTokens || 0) + (r.outputTokens || 0); g.count++;
-  }
-  return m;
-}
-function cell(tag, text, cls) { const c = document.createElement(tag); c.textContent = text; if (cls) c.className = cls; return c; }
-function table(el, head, rows, extra) {
-  el.replaceChildren();
-  const h = el.insertRow();
-  h.append(cell('th', head), cell('th', T.cost, 'num'), cell('th', T.tokens, 'num'), cell('th', T.count, 'num'));
-  if (extra) h.append(cell('th', T.last), cell('th', ''));
-  for (const g of rows) {
-    const tr = el.insertRow();
-    tr.append(cell('td', g.name || g.key, 'name'), cell('td', money(g.cost), 'num'), cell('td', compact(g.tokens), 'num'), cell('td', String(g.count), 'num'));
-    if (extra) extra(tr, g);
-  }
-}
-
-async function load() {
-  const mine = ++seq;
-  $('msg').className = 'sub'; $('msg').textContent = T.loading;
-  try {
-    const records = []; let devices = [], cursor = '';
-    do {
-      const b = await api('/v1/usage?from=' + since($('range').value) + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''));
-      if (mine !== seq) return;
-      records.push(...b.records); devices = b.devices; cursor = b.nextCursor;
-    } while (cursor);
-    sessionStorage.setItem(KEY, token);
-    $('login').hidden = true; $('app').hidden = false;
-    $('msg').textContent = records.length ? '' : T.empty;
-    const total = group(records, () => '').get('') || { cost: 0, tokens: 0, count: 0 };
-    $('total').textContent = money(total.cost);
-    $('summary').textContent = T.sum(total.count, compact(total.tokens));
-    const byDevice = group(records, (r) => r.deviceId);
-    table($('t-device'), T.device, devices.map((d) => ({ cost: 0, tokens: 0, count: 0, ...byDevice.get(d.id), key: d.id, name: d.name, last: d.lastUploadAt }))
-      .sort((a, b) => b.cost - a.cost), (tr, g) => {
-      const btn = cell('button', T.del, 'del');
-      btn.onclick = async () => {
-        if (!confirm(T.confirm(g.name))) return;
-        try { await api('/v1/usage?device=' + encodeURIComponent(g.key), 'DELETE'); load(); } catch (e) { fail(e); }
-      };
-      const td = cell('td', ''); td.append(btn);
-      tr.append(cell('td', new Date(g.last).toLocaleString()), td);
-    });
-    table($('t-model'), T.model, [...group(records, (r) => r.model || '—').values()].sort((a, b) => b.cost - a.cost));
-    table($('t-day'), T.day, [...group(records, (r) => dayOf(r.timestamp)).values()].sort((a, b) => a.key < b.key ? 1 : -1));
-  } catch (e) { if (mine === seq) fail(e); }
-}
-function fail(e) {
-  $('msg').className = 'err'; $('msg').textContent = e.status === 401 ? T.bad : T.fail + e.message;
-  if (e.status === 401) logout();
-}
-function logout() { seq++; token = ''; sessionStorage.removeItem(KEY); $('token').value = ''; $('login').hidden = false; $('app').hidden = true; }
-
-$('login').onsubmit = (e) => { e.preventDefault(); token = $('token').value.trim(); if (token) load(); };
-$('range').onchange = load; $('reload').onclick = load;
-$('logout').onclick = () => { logout(); $('msg').textContent = ''; };
-if (token) load();
-})();`;
 
 const SECURITY = {
   'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",

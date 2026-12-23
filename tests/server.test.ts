@@ -2,7 +2,7 @@
 // 不驗：API 的一般行為（上傳、重送、查詢、翻頁、刪除由 tools/check-server.mjs 對真的伺服器跑）、網頁畫面。
 
 import { env, exports } from 'cloudflare:workers';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import worker from '../src/index';
 
 const TOKEN = 'test-token-0123456789';
@@ -54,6 +54,23 @@ describe('上傳', () => {
     const got: any = await (await call('/v1/usage?device=txt')).json();
     expect(got.records[0].title).toBe(`'); DROP TABLE usage;-- 「引號」"`);
     expect(got.devices.find((d: any) => d.id === 'txt').name).toBe("Jimmy's 筆電");
+  });
+});
+
+describe('匯率', () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+  const rate = () => worker.fetch(new Request('https://usage.test/rate', { headers: { Authorization: `Bearer ${TOKEN}` } }) as any, env as any);
+  it('要 token；回傳美元兌台幣', async () => {
+    expect((await call('/rate', {}, null)).status).toBe(401);
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ rates: { TWD: 30.5 } }));
+    expect(await (await rate()).json()).toEqual({ rate: 30.5 });
+  });
+  it('抓不到或內容不對：502，不回假的匯率', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const f = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
+    expect((await rate()).status).toBe(502);
+    f.mockResolvedValue(Response.json({ rates: {} }));
+    expect((await rate()).status).toBe(502);
   });
 });
 
