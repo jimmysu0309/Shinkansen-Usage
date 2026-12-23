@@ -1,0 +1,2 @@
+# Access token shared by all your devices. Use a long random string (at least 16 characters).
+USAGE_TOKEN=""

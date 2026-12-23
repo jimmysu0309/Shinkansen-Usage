@@ -1,0 +1,70 @@
+// 驗：伺服器自己的規則——未設定 token、輸入驗證、上限、500 筆一次寫入、CORS、網頁的安全標頭。
+// 不驗：API 的一般行為（上傳、重送、查詢、翻頁、刪除由 tools/check-server.mjs 對真的伺服器跑）、網頁畫面。
+
+import { env, exports } from 'cloudflare:workers';
+import { describe, expect, it } from 'vitest';
+import worker from '../src/index';
+
+const TOKEN = 'test-token-0123456789';
+const call = (path: string, init: RequestInit = {}, token: string | null = TOKEN) => (exports as any).default.fetch(
+  new Request(`https://usage.test${path}`, { ...init, headers: token ? { Authorization: `Bearer ${token}` } : {} })) as Promise<Response>;
+const post = (body: unknown) => call('/v1/usage', { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body) });
+const rec = (id: string, over = {}) => ({ id, revision: 1, timestamp: 1000, model: 'm', billedCostUSD: 0.1, ...over });
+const device = { id: 'd1', name: 'Mac' };
+
+describe('設定與認證', () => {
+  it('沒設 token 或太短：一律 503，不會變成任何人都能進', async () => {
+    for (const USAGE_TOKEN of [undefined, '', 'short']) {
+      const r = await worker.fetch(new Request('https://usage.test/v1/info', { headers: { Authorization: `Bearer ${USAGE_TOKEN ?? ''}` } }) as any, { ...(env as any), USAGE_TOKEN });
+      expect(r.status).toBe(503);
+    }
+  });
+  it('讀、寫、刪都要 token', async () => {
+    for (const method of ['GET', 'POST', 'DELETE']) expect((await call('/v1/usage?all=true', { method }, 'nope')).status).toBe(401);
+  });
+  it('CORS 預檢不用 token', async () => {
+    const r = await call('/v1/usage', { method: 'OPTIONS' }, null);
+    expect(r.status).toBe(204);
+    expect(r.headers.get('Access-Control-Allow-Headers')).toContain('Authorization');
+  });
+});
+
+describe('上傳', () => {
+  it('一次 500 筆，超過就 413', async () => {
+    const many = Array.from({ length: 500 }, (_, i) => rec(`r${i}`));
+    expect((await post({ device: { id: 'bulk', name: 'Bulk' }, records: many })).status).toBe(200);
+    const got: any = await (await call('/v1/usage?device=bulk')).json();
+    expect(got.records).toHaveLength(500);
+    expect((await post({ device, records: [...many, rec('x')] })).status).toBe(413);
+  });
+  it('同一批重複的 id 留 revision 大的', async () => {
+    await post({ device: { id: 'dup', name: 'Dup' }, records: [rec('a', { revision: 2, billedCostUSD: 2 }), rec('a', { billedCostUSD: 1 })] });
+    const got: any = await (await call('/v1/usage?device=dup')).json();
+    expect(got.records.map((r: any) => r.billedCostUSD)).toEqual([2]);
+  });
+  it('不合格的內容 400，而且整批都不寫入', async () => {
+    const cases: unknown[] = ['{', null, { records: [] }, { device: { id: 'a/b', name: 'x' }, records: [] }, { device: { id: 'bad', name: ' ' }, records: [] }, { device, records: {} },
+      ...[{ id: '' }, { revision: 0 }, { revision: 1.5 }, { timestamp: -1 }, { timestamp: '1' }, { billedCostUSD: -1 }, { billedCostUSD: '1' }, { model: 3 }]
+        .map((over) => ({ device: { id: 'bad', name: 'Bad' }, records: [rec('ok'), rec('z', over)] }))];
+    for (const c of cases) expect((await post(typeof c === 'string' ? c : JSON.stringify(c))).status, JSON.stringify(c)).toBe(400);
+    expect(((await (await call('/v1/usage?device=bad')).json()) as any).records).toEqual([]);
+  });
+  it('單引號與中文原樣存取', async () => {
+    await post({ device: { id: 'txt', name: "Jimmy's 筆電" }, records: [rec('a', { title: `'); DROP TABLE usage;-- 「引號」"` })] });
+    const got: any = await (await call('/v1/usage?device=txt')).json();
+    expect(got.records[0].title).toBe(`'); DROP TABLE usage;-- 「引號」"`);
+    expect(got.devices.find((d: any) => d.id === 'txt').name).toBe("Jimmy's 筆電");
+  });
+});
+
+describe('查詢與網頁', () => {
+  it('參數不合格 400', async () => {
+    for (const q of ['from=x', 'to=-1', 'limit=1.5', 'cursor=zzz']) expect((await call(`/v1/usage?${q}`)).status, q).toBe(400);
+  });
+  it('首頁不用登入、不含資料，帶 CSP', async () => {
+    const r = await call('/', {}, null);
+    expect(r.status).toBe(200);
+    expect(r.headers.get('Content-Security-Policy')).toContain("default-src 'none'");
+    expect((await call('/app.js', {}, null)).headers.get('Content-Type')).toContain('javascript');
+  });
+});

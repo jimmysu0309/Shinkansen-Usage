@@ -1,0 +1,29 @@
+{
+  "name": "shinkansen-usage",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Self-hosted usage server for the Shinkansen translation extension (Cloudflare Workers + D1)",
+  "license": "Elastic-2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "check-server": "node tools/check-server.mjs"
+  },
+  "cloudflare": {
+    "bindings": {
+      "USAGE_TOKEN": {
+        "description": "Access token shared by all your devices. Paste a long random string (at least 16 characters) and keep a copy: you will enter it in Shinkansen."
+      }
+    }
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.9.1",
+    "@cloudflare/workers-types": "^5.20261124.1",
+    "typescript": "^7.0.2",
+    "vitest": "~4.1.0",
+    "wrangler": "^4.167.0"
+  }
+}
