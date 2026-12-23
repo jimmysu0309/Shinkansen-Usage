@@ -44,6 +44,8 @@ On each device, open Shinkansen settings → Usage history → Usage across devi
 
 The Usage history tab in Shinkansen can then show all devices or a single one. You can also open the server address in a browser for trend charts, spending by site and purpose, comparison with the previous period, every single record, search and filters, and CSV export. You can delete the data of one device or of all devices there too.
 
+The self-hosted [Shinkansen RSS Translator](https://github.com/jimmysu0309/shinkansen-rss-translator) can connect too. Open 「跨裝置用量」 (Usage across devices) at the bottom of its 「用量」 (Usage) tab and enter the same three values. It appears as a separate device.
+
 ## Problems
 
 | What you see | What to do |

@@ -79,7 +79,7 @@ Shinkansen 會把每台裝置的翻譯用量送到你填的網址。任何照這
 | `timestamp` | 整數 | 必有。最後一次更新的時間 |
 | `engine` | 字串 | `gemini`、`google`（Google 翻譯）、`openai-compat`（自訂模型） |
 | `model` | 字串 | 模型 ID |
-| `source` | 字串 | 用途，例如 `youtube-subtitle`、`glossary`。網頁翻譯沒有這個欄位 |
+| `source` | 字串 | 用途，例如 `youtube-subtitle`、`glossary`、`rss`（Shinkansen RSS Translator）。網頁翻譯沒有這個欄位 |
 | `domain` | 字串 | 網站網域。文件翻譯等沒有網站的紀錄不送 |
 | `url`、`title` | 字串 | 完整網址與標題。使用者打開選項才會送 |
 | `inputTokens`、`outputTokens`、`cachedTokens` | 數字 | token 數 |

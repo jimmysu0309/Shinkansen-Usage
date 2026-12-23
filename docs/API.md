@@ -79,7 +79,7 @@ Never add repeated records together, or usage will be counted twice.
 | `timestamp` | integer | Always present. Time of the last update |
 | `engine` | string | `gemini`, `google` (Google Translate), `openai-compat` (custom model) |
 | `model` | string | Model ID |
-| `source` | string | What it was for, such as `youtube-subtitle` or `glossary`. Absent for web pages |
+| `source` | string | What it was for, such as `youtube-subtitle`, `glossary` or `rss` (Shinkansen RSS Translator). Absent for web pages |
 | `domain` | string | Site domain. Absent when there is no site, such as document translation |
 | `url`, `title` | string | Full address and title. Sent only if the user turns the option on |
 | `inputTokens`, `outputTokens`, `cachedTokens` | number | Token counts |

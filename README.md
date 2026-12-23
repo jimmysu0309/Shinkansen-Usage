@@ -44,6 +44,8 @@
 
 之後在 Shinkansen 的「用量紀錄」就能看全部裝置或某一台。用瀏覽器打開伺服器網址也看得到：有趨勢圖、網站與用途排行、跟上期比較、每一筆明細、搜尋與篩選、匯出 CSV，還能刪除某台裝置或全部的資料。
 
+自架的 [Shinkansen RSS Translator](https://github.com/jimmysu0309/shinkansen-rss-translator) 也能連進來，在它的「用量」分頁最下方展開「跨裝置用量」，填同樣三項，會顯示成一台獨立的裝置。
+
 ## 遇到問題
 
 | 狀況 | 做法 |
