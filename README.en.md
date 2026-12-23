@@ -42,7 +42,7 @@ You need a [Cloudflare](https://dash.cloudflare.com/sign-up) account and a [GitH
 
 On each device, open Shinkansen settings → Usage history → Usage across devices. Enter the address, the same token and a name for this device, then press Link. Records already on that device are uploaded too.
 
-The Usage history tab in Shinkansen can then show all devices or a single one. You can also open the server address in a browser for trend charts, every single record, search and filters, and CSV export. You can delete the data of one device or of all devices there too.
+The Usage history tab in Shinkansen can then show all devices or a single one. You can also open the server address in a browser for trend charts, spending by site and purpose, comparison with the previous period, every single record, search and filters, and CSV export. You can delete the data of one device or of all devices there too.
 
 ## Problems
 

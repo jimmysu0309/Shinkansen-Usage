@@ -37,10 +37,11 @@ td .del { height: 28px; font-size: 13px; display: block; margin-left: auto; }
 @media (prefers-color-scheme: dark) { button.primary, .seg button[aria-pressed=true] { color: #10243a; } }
 .sub { color: var(--sub); }
 .err { color: var(--bad); }
-.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 16px 0 8px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin: 16px 0 8px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; min-width: 0; }
 .card b { display: block; font-size: 24px; font-weight: 600; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.card span, #rate, .cap { font-size: 13px; color: var(--sub); }
+.card span, .card small, #rate, .cap { font-size: 13px; color: var(--sub); }
+.card small { display: block; }
 #charts { position: relative; touch-action: pan-y; }
 #charts svg { display: block; }
 #charts text { font-size: 11px; fill: var(--sub); font-variant-numeric: tabular-nums; }
@@ -106,15 +107,19 @@ a { color: var(--accent); }
 <p id="msg" role="status"></p>
 <div id="data" hidden>
   <div class="cards">
-    <div class="card"><b id="s-cost"></b><span data-t="total"></span></div>
-    <div class="card"><b id="s-tokens"></b><span data-t="tokens"></span></div>
-    <div class="card"><b id="s-count"></b><span data-t="count"></span></div>
+    <div class="card"><b id="s-cost"></b><span data-t="total"></span><small id="p-cost"></small></div>
+    <div class="card" id="forecast"><b id="s-forecast"></b><span data-t="forecast"></span><small data-t="forecastHow"></small></div>
+    <div class="card"><b id="s-tokens"></b><span data-t="tokens"></span><small id="p-tokens"></small></div>
+    <div class="card"><b id="s-count"></b><span data-t="count"></span><small id="p-count"></small></div>
     <div class="card"><b id="s-model"></b><span data-t="topModel"></span></div>
   </div>
+  <div class="cap" id="compare"></div>
   <div id="rate"><span id="rate-text"></span><a id="rate-link" href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer">Exchange Rate API</a></div>
   <div class="card" data-records style="margin-top:8px"><div id="charts"><div class="cap" data-t="cost"></div><div id="c-cost"></div><div class="cap" data-t="tokens"></div><div id="c-tokens"></div><div id="tip" hidden></div></div></div>
   <h2 data-t="device"></h2><div class="scroll"><table id="t-device"></table></div>
   <div class="two" data-records>
+    <div><h2 data-t="site"></h2><div class="scroll"><table id="t-site"></table></div></div>
+    <div><h2 data-t="purpose"></h2><div class="scroll"><table id="t-purpose"></table></div></div>
     <div><h2 data-t="model"></h2><div class="scroll"><table id="t-model"></table></div></div>
     <div><h2 id="h-day"></h2><div class="scroll"><table id="t-day"></table></div></div>
   </div>

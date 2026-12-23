@@ -14,6 +14,9 @@ const T = zh ? {
   search: '搜尋標題、網址或網域⋯', allModels: '全部模型', allDevices: '全部裝置',
   cost: '費用', total: '累計費用', tokens: '計費 Tokens', count: '翻譯次數', topModel: '最常用模型',
   device: '裝置', model: '模型', day: '日期', week: '週（週一起算）', monthCol: '月份', last: '最後上傳', del: '刪除',
+  share: '費用占比', purpose: '用途', noSite: '（沒有網站）', forecast: '本月預估費用', forecastHow: '照本月目前的每日平均推算',
+  prevIs: (v, p) => '上期 ' + v + (p ? '（' + p + '）' : ''), compare: (a, b) => '上期：' + a + ' 到 ' + b,
+  purposes: { '': '網頁', 'youtube-subtitle': 'YouTube 字幕', 'drive-subtitle': 'Google Drive 字幕', 'x-subtitle': 'X 字幕', 'translate-doc': '文件', glossary: '術語表', scan: '文件一致性掃描', 'instapaper-summary': 'Instapaper 摘要' },
   detail: '翻譯明細', time: '時間', site: '網站', untitled: '（無標題）', glossary: '術語表', hit: ' 快取', chars: ' 字元',
   prev: '上一頁', next: '下一頁', csv: '匯出 CSV', delAll: '刪除全部紀錄',
   page: (p, n, c) => '第 ' + p + ' / ' + n + ' 頁（' + c + ' 筆）',
@@ -30,6 +33,9 @@ const T = zh ? {
   search: 'Search title, URL, or domain…', allModels: 'All models', allDevices: 'All devices',
   cost: 'Cost', total: 'Total cost', tokens: 'Billed tokens', count: 'Translations', topModel: 'Top model',
   device: 'Device', model: 'Model', day: 'Date', week: 'Week (from Monday)', monthCol: 'Month', last: 'Last upload', del: 'Delete',
+  share: 'Cost share', purpose: 'Purpose', noSite: '(no site)', forecast: 'Forecast for this month', forecastHow: 'From the daily average so far',
+  prevIs: (v, p) => 'Previous: ' + v + (p ? ' (' + p + ')' : ''), compare: (a, b) => 'Previous period: ' + a + ' to ' + b,
+  purposes: { '': 'Web pages', 'youtube-subtitle': 'YouTube subtitles', 'drive-subtitle': 'Google Drive subtitles', 'x-subtitle': 'X subtitles', 'translate-doc': 'Documents', glossary: 'Glossary', scan: 'Document consistency scan', 'instapaper-summary': 'Instapaper summaries' },
   detail: 'Translations', time: 'Time', site: 'Site', untitled: '(untitled)', glossary: 'Glossary', hit: ' cached', chars: ' chars',
   prev: 'Previous', next: 'Next', csv: 'Export CSV', delAll: 'Delete all records',
   page: (p, n, c) => 'Page ' + p + ' / ' + n + ' (' + c + ' records)',
@@ -60,6 +66,7 @@ let token = sessionStorage.getItem(KEY) || '';
 let currency = canTwd && localStorage.getItem(CURRENCY_KEY) !== 'USD' ? 'TWD' : 'USD';
 let rate = 0; // 0 ＝還沒抓到
 let gran = 'day', pageNo = 1, seq = 0;
+let previous = null, before = []; // 上期的範圍（沒有可比的就是 null）與紀錄
 let records = [], devices = [], filtered = [], range = { from: 0, to: Infinity };
 
 async function api(path, method) {
@@ -129,6 +136,24 @@ function readRange() {
   if (k === 'month') d.setDate(1); else if (k !== 'all') d.setDate(d.getDate() - (k === 'd7' ? 6 : 29));
   setFields('from', k === 'all' ? null : d); setFields('to', new Date());
   return { from: k === 'all' ? 0 : d.getTime(), to: Infinity };
+}
+
+// 上期＝往前推同樣長度。本月是跟上個月的同一段時間比，不是跟整個月比
+function previousRange(r) {
+  const k = $('range').value, end = Math.min(r.to, Date.now()), span = end - r.from;
+  if (!r.from || span <= 0) return null;
+  const d = new Date(r.from);
+  if (k === 'month') d.setMonth(d.getMonth() - 1);
+  else if (k === 'custom') d.setTime(r.from - span - 1);
+  else d.setDate(d.getDate() - (k === 'd7' ? 7 : 30));
+  return d.getTime() < 0 ? null : { from: d.getTime(), to: Math.min(d.getTime() + span, r.from - 1) };
+}
+// 月初幾天的平均起伏太大，滿 3 天才推算
+function forecast(cost) {
+  if ($('range').value !== 'month') return null;
+  const d = new Date(range.from), passed = Date.now() - range.from;
+  d.setMonth(d.getMonth() + 1);
+  return passed < 3 * 86400000 ? null : cost / passed * (d.getTime() - range.from);
 }
 
 // ---- 彙總 ----
@@ -235,14 +260,16 @@ function drawChart() {
 
 // ---- 表格 ----
 function cell(tag, text, cls) { const c = document.createElement(tag); c.textContent = text; if (cls) c.className = cls; return c; }
-function table(el, head, rows, extra) {
+function table(el, head, rows, extra, whole) {
   el.replaceChildren();
   const h = el.insertRow();
   h.append(cell('th', head), cell('th', T.cost, 'num'), cell('th', T.tokens, 'num'), cell('th', T.count, 'num'));
+  if (whole) h.append(cell('th', T.share, 'num'));
   if (extra) h.append(cell('th', T.last), cell('th', ''));
   for (const g of rows) {
     const tr = el.insertRow();
     tr.append(cell('td', g.name || g.key, 'name'), cell('td', money(g.cost), 'num'), cell('td', compact(g.tokens), 'num'), cell('td', String(g.count), 'num'));
+    if (whole) tr.append(cell('td', Math.round(g.cost / whole * 100) + '%', 'num'));
     if (extra) extra(tr, g);
   }
 }
@@ -282,8 +309,9 @@ function fillSelect(sel, first, options) {
 const byCost = (a, b) => b.cost - a.cost || b.count - a.count;
 function render() {
   const q = $('search').value.trim().toLowerCase(), model = $('model').value, device = $('device').value;
-  filtered = records.filter((r) => (!model || r.model === model) && (!device || r.deviceId === device)
-    && (!q || [r.title, r.url, r.domain].some((s) => (s || '').toLowerCase().includes(q))));
+  const match = (r) => (!model || r.model === model) && (!device || r.deviceId === device)
+    && (!q || [r.title, r.url, r.domain].some((s) => (s || '').toLowerCase().includes(q)));
+  filtered = records.filter(match);
   $('msg').className = 'sub';
   $('msg').textContent = !records.length ? T.empty : !filtered.length ? T.noMatch : '';
   $('data').hidden = false;
@@ -301,6 +329,16 @@ function render() {
   $('s-cost').textContent = money(total.cost); $('s-tokens').textContent = compact(total.tokens);
   $('s-count').textContent = String(total.count); $('s-model').textContent = $('s-model').title = modelName(top.key);
 
+  const old = group(before.filter(match), () => '').get('') || { cost: 0, tokens: 0, count: 0 };
+  for (const [k, format] of [['cost', money], ['tokens', compact], ['count', String]]) {
+    const p = old[k] ? Math.round((total[k] / old[k] - 1) * 100) : null;
+    $('p-' + k).textContent = previous ? T.prevIs(format(old[k]), p === null ? '' : (p > 0 ? '+' : '') + p + '%') : '';
+  }
+  $('compare').textContent = previous ? T.compare(shortTime(previous.from), shortTime(previous.to)) : '';
+  const expected = forecast(total.cost);
+  $('forecast').hidden = expected === null;
+  $('s-forecast').textContent = money(expected || 0);
+
   chartData = series(filtered);
   drawChart();
   const byDevice = group(filtered, (r) => r.deviceId);
@@ -311,7 +349,10 @@ function render() {
     const td = cell('td', ''); td.append(btn);
     tr.append(cell('td', shortTime(g.last)), td);
   });
-  table($('t-model'), T.model, models.map((g) => ({ ...g, name: modelName(g.key) })).sort(byCost));
+  table($('t-model'), T.model, models.map((g) => ({ ...g, name: modelName(g.key) })).sort(byCost), null, total.cost);
+  table($('t-site'), T.site, [...group(filtered, (r) => r.domain || '').values()].map((g) => ({ ...g, name: g.key.replace(/^www\./, '') || T.noSite })).sort(byCost), null, total.cost);
+  const purposes = group(filtered, (r) => r.source === 'translate-doc-retry' ? 'translate-doc' : r.source || '');
+  table($('t-purpose'), T.purpose, [...purposes.values()].map((g) => ({ ...g, name: Object.hasOwn(T.purposes, g.key) ? T.purposes[g.key] : g.key })).sort(byCost), null, total.cost);
   $('h-day').textContent = { day: T.day, week: T.week, month: T.monthCol }[gran];
   table($('t-day'), $('h-day').textContent, chartData.filter((g) => g.count).reverse());
   pageNo = 1;
@@ -342,13 +383,13 @@ function exportCsv() {
 
 // ---- 載入與刪除 ----
 async function load() {
-  const mine = ++seq, r = readRange();
+  const mine = ++seq, r = readRange(), prev = previousRange(r);
   $('msg').className = 'sub'; $('msg').textContent = T.loading;
   try {
     const list = []; let devs = [], cursor = '';
     const rateReady = needRate();
     do {
-      const b = await api('/v1/usage?from=' + r.from + (r.to === Infinity ? '' : '&to=' + r.to) + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''));
+      const b = await api('/v1/usage?from=' + (prev || r).from + (r.to === Infinity ? '' : '&to=' + r.to) + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''));
       if (mine !== seq) return;
       for (const x of b.records) list.push(x);
       devs = b.devices; cursor = b.nextCursor;
@@ -356,7 +397,8 @@ async function load() {
     } while (cursor);
     await rateReady;
     if (mine !== seq) return;
-    records = list; devices = devs; range = r;
+    records = list.filter((x) => x.timestamp >= r.from); devices = devs; range = r; previous = prev;
+    before = prev ? list.filter((x) => x.timestamp >= prev.from && x.timestamp <= prev.to) : [];
     sessionStorage.setItem(KEY, token);
     $('login').hidden = true; $('app').hidden = false;
     fillSelect($('model'), T.allModels, [...new Set(records.map((x) => x.model).filter(Boolean))].sort().map((m) => [m, modelName(m)]));
@@ -374,7 +416,7 @@ function fail(e) {
   $('msg').className = 'err'; $('msg').textContent = e.status === 401 ? T.bad : T.fail + e.message;
 }
 function logout() {
-  seq++; token = ''; records = []; devices = []; filtered = [];
+  seq++; token = ''; records = []; before = []; devices = []; filtered = [];
   sessionStorage.removeItem(KEY); $('token').value = ''; $('msg').textContent = '';
   $('login').hidden = false; $('app').hidden = $('data').hidden = true;
 }
