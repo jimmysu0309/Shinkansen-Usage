@@ -45,7 +45,7 @@ This repository is a small self-hosted server (Cloudflare Worker + D1 database).
 8. Ask the user to open the address in a browser and enter the token. "No records in this period" means it works
 9. Tell the user how to connect each device: Shinkansen settings → Usage history → Usage across devices → enter the address, the token and a device name → Link
 
-If you cannot run commands on the user's computer, guide them through "Set up" in [README.md](README.md) (Traditional Chinese) or [README.en.md](README.en.md) instead.
+If you cannot run commands on the user's computer, guide them through "自己動手架設" in [README.md](README.md) (Traditional Chinese) or "Set it up yourself" in [README.en.md](README.en.md) instead.
 
 ## Update
 

@@ -6,7 +6,20 @@ See the translation usage of all your [Shinkansen](https://github.com/jimmysu030
 
 You host the server yourself. The data stays in your own account and the author cannot see it. Cloudflare's free plan is enough for personal use.
 
-## Set up
+## Let an AI set it up
+
+This is the easiest way. You only need a free [Cloudflare](https://dash.cloudflare.com/sign-up) account, not a GitHub account. Paste this into an AI tool that can run commands on your computer, such as Claude Code or Codex:
+
+```text
+Read AGENTS.md in https://github.com/jimmysu0309/Shinkansen-Usage and follow it to deploy the server to my Cloudflare account.
+Stop when I need to sign in or enter the token and let me do it myself. Do not ask me to paste the token to you.
+```
+
+You will be asked to enter a token. It is the password of this server, and you choose it: generate 24 or more letters and digits with a password manager, without spaces, and save it.
+
+When it is done, the AI gives you the server address. Continue with [Connect Shinkansen](#connect-shinkansen).
+
+## Set it up yourself
 
 You need a [Cloudflare](https://dash.cloudflare.com/sign-up) account and a [GitHub](https://github.com/signup) account. Both are free.
 
@@ -30,17 +43,6 @@ You need a [Cloudflare](https://dash.cloudflare.com/sign-up) account and a [GitH
 On each device, open Shinkansen settings → Usage history → Usage across devices. Enter the address, the same token and a name for this device, then press Link. Records already on that device are uploaded too.
 
 The Usage history tab in Shinkansen can then show all devices or a single one. You can also open the server address in a browser, where you can delete a device's data.
-
-## Let an AI set it up
-
-Paste this into an AI tool that can run commands on your computer, such as Claude Code or Codex:
-
-```text
-Read AGENTS.md in https://github.com/jimmysu0309/Shinkansen-Usage and follow it to deploy the server to my Cloudflare account.
-Stop when I need to sign in or enter the token and let me do it myself. Do not ask me to paste the token to you.
-```
-
-This way does not need a GitHub account.
 
 ## Problems
 

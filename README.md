@@ -6,7 +6,20 @@
 
 伺服器是你自己架的，資料存在你自己的帳號裡，作者看不到。Cloudflare 免費方案的額度對個人用量足夠。
 
-## 架設
+## 請 AI 幫你架設
+
+這是最省事的方式，只需要 [Cloudflare](https://dash.cloudflare.com/sign-up) 帳號（免費註冊），不需要 GitHub 帳號。把這段貼給能在你電腦上執行指令的 AI 工具（例如 Claude Code、Codex）：
+
+```text
+請讀 https://github.com/jimmysu0309/Shinkansen-Usage 的 AGENTS.md，照著幫我部署到我的 Cloudflare 帳號。
+需要登入或輸入 token 時停下來，讓我自己操作。不要叫我把 token 貼給你。
+```
+
+途中會請你輸入一組 token，也就是這台伺服器的密碼，由你自己決定：用密碼管理器產生 24 個以上的英文字母與數字，不要有空格，存起來備用。
+
+完成後 AI 會給你伺服器網址，接著跳到「[連接 Shinkansen](#連接-shinkansen)」。
+
+## 自己動手架設
 
 需要 [Cloudflare](https://dash.cloudflare.com/sign-up) 與 [GitHub](https://github.com/signup) 帳號，兩個都可以免費註冊。
 
@@ -30,17 +43,6 @@
 在每台裝置上打開 Shinkansen 設定 →「用量紀錄」→「跨裝置用量」，填入網址、同一組 token 與這台裝置的名稱，按「連結」。這台裝置原有的紀錄會一併上傳。
 
 之後在 Shinkansen 的「用量紀錄」就能看全部裝置或某一台。用瀏覽器打開伺服器網址也看得到，還能刪除某台裝置的資料。
-
-## 請 AI 幫你架設
-
-把這段貼給能在你電腦上執行指令的 AI 工具（例如 Claude Code、Codex）：
-
-```text
-請讀 https://github.com/jimmysu0309/Shinkansen-Usage 的 AGENTS.md，照著幫我部署到我的 Cloudflare 帳號。
-需要登入或輸入 token 時停下來，讓我自己操作。不要叫我把 token 貼給你。
-```
-
-用這個方式不需要 GitHub 帳號。
 
 ## 遇到問題
 
