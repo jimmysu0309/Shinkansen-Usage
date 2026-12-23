@@ -44,6 +44,8 @@ On each device, open Shinkansen settings → Usage history → Usage across devi
 
 The Usage history tab in Shinkansen can then show all devices or a single one. You can also open the server address in a browser for trend charts, spending by site and purpose, comparison with the previous period, every single record, search and filters, and CSV export. You can delete the data of one device or of all devices there too.
 
+Once linked, you can also carry your settings from one device to another: under Settings across devices in Shinkansen settings, press Save to server, then press Apply settings from server on the other device.
+
 The self-hosted [Shinkansen RSS Translator](https://github.com/jimmysu0309/shinkansen-rss-translator) can connect too. Open 「跨裝置用量」 (Usage across devices) at the bottom of its 「用量」 (Usage) tab and enter the same three values. It appears as a separate device.
 
 ## Problems
@@ -54,6 +56,7 @@ The self-hosted [Shinkansen RSS Translator](https://github.com/jimmysu0309/shink
 | Wrong token | Paste the token again without extra spaces. If it still fails, change it as shown below |
 | `USAGE_TOKEN is missing or shorter than 16 characters` | The server has no token, or it is too short. Change it as shown below |
 | Shinkansen says this is not a compatible usage server | Enter the address only up to `.workers.dev` |
+| Shinkansen says the server does not support storing settings yet | Update the server as described under "Update to a new version" below |
 | Shinkansen cannot reach the server | Open the address in a browser. If Cloudflare asks you to sign in first, Cloudflare Access is on: turn it off |
 
 <details>
@@ -94,9 +97,11 @@ Each device keeps its own usage records.
 
 Time, domain, model, token counts, estimated cost and segment count. Full addresses and titles are included only if you turn that option on. API keys, source text and translations are never uploaded.
 
+Pressing Save to server also uploads your translation settings, including prompts, glossaries, the forbidden terms list and the list of auto-translated sites, but not API keys. Nothing is uploaded unless you press it.
+
 When the usage page shows New Taiwan dollars, the server looks up the exchange rate at open.er-api.com. No usage data is sent.
 
-Clearing records in Shinkansen only clears that device. Delete the server's copy on the server page.
+Clearing records in Shinkansen only clears that device. Delete the server's copy on the server page. Stored settings are deleted there too.
 
 ## Advanced
 

@@ -1,6 +1,7 @@
 // 檢查一台伺服器是否符合 docs/API.md。會用一個臨時裝置寫入幾筆測試資料，支援刪除的伺服器結束時會清掉。
 //   USAGE_TOKEN=<token> node tools/check-server.mjs https://your-server.example
-// 驗：認證、上傳、重送不重複、較舊的 revision 不蓋新的、未知欄位、查詢、裝置與時間篩選、翻頁、刪除。
+// 驗：認證、上傳、重送不重複、較舊的 revision 不蓋新的、未知欄位、查詢、裝置與時間篩選、翻頁、刪除、設定的存取與版本衝突。
+// 伺服器上已經有設定時，會先讀出來，測完再存回去（版本號會增加）。沒有設定的伺服器測完會刪掉測試內容。
 // 不驗：耐久性、大量資料、同時上傳。
 
 import { randomUUID } from 'node:crypto';
@@ -78,5 +79,33 @@ try {
     await call('DELETE', `/v1/usage?device=${other.id}`);
   } else console.log(`NOTE  test records of ${device.id} and ${other.id} were left on the server (delete is not supported)`);
 }
+if (has('settings')) {
+  const get = async () => (await call('GET', '/v1/settings')).body;
+  const put = (baseRevision, settings, d = device) => call('POST', '/v1/settings', { device: d, baseRevision, settings });
+  const before = await get();
+  check('GET /v1/settings', Number.isInteger(before?.revision) && 'settings' in before, before && { revision: before.revision });
+  if (Number.isInteger(before?.revision)) {
+    try {
+      const sample = { targetLanguage: 'ja', nested: { text: '「引號」\'"', list: [1, null] }, unset: null };
+      const saved = await put(before.revision, sample);
+      check('save settings', saved.status === 200 && saved.body?.revision > before.revision, saved);
+      const got = await get();
+      check('settings come back unchanged', JSON.stringify(got?.settings) === JSON.stringify(sample) && got.revision === saved.body?.revision && got.updatedAt > 0
+        && got.device?.id === device.id && got.device?.name === device.name, got);
+      const stale = await put(before.revision, { targetLanguage: 'ko' }, other);
+      check('old baseRevision -> 409', stale.status === 409, stale);
+      check('a rejected save changes nothing', (await get())?.settings?.targetLanguage === 'ja');
+      check('settings that are not an object -> 400', (await put(got?.revision, [])).status === 400);
+    } finally {
+      const now = (await get())?.revision;
+      if (before.settings) check('original settings restored', (await put(now, before.settings, before.device)).status === 200);
+      else {
+        check('delete settings', (await call('DELETE', '/v1/settings')).body?.deleted === 1);
+        const after = await get();
+        check('no settings after deleting, revision does not go back', after?.settings === null && after.revision >= now, after);
+      }
+    }
+  }
+} else console.log('SKIP  settings (not in features)');
 console.log(failed ? `\n${failed} check(s) failed` : '\nAll checks passed');
 process.exit(failed ? 1 : 0);

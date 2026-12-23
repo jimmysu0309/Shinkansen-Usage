@@ -1,4 +1,4 @@
-// Shinkansen 用量伺服器：實作 docs/API.md 的四個端點，加上一頁用量網頁（src/page.ts）。
+// Shinkansen 用量伺服器：實作 docs/API.md 的端點，加上一頁用量網頁（src/page.ts）。
 // 一個伺服器＝一個人用，所有裝置共用同一組 token（secret USAGE_TOKEN）。
 
 import { page, script } from './page';
@@ -41,6 +41,10 @@ function ensureSchema(env: Env): Promise<unknown> {
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS usage (
       device_id TEXT NOT NULL, id TEXT NOT NULL, revision INTEGER NOT NULL, ts INTEGER NOT NULL, data TEXT NOT NULL,
       PRIMARY KEY (device_id, id)) WITHOUT ROWID`),
+    // 只有一列。刪除時留著 revision（data 變 NULL），版本號才不會倒退、讓別台的舊版本號又對得上
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS settings (
+      id INTEGER PRIMARY KEY CHECK (id = 1), revision INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+      device_id TEXT, device_name TEXT, data TEXT)`),
     env.DB.prepare('CREATE INDEX IF NOT EXISTS usage_ts ON usage (ts DESC, device_id, id)'),
   ]).catch((e) => { schemaReady = null; throw e; });
   return schemaReady;
@@ -96,14 +100,19 @@ function toRow(r: unknown, i: number): Row {
 }
 
 // ---- 端點 ----
-async function upload(req: Request, env: Env): Promise<Response> {
-  const text = await req.text();
-  if (text.length > MAX_BODY) throw new ApiError(413, 'TOO_LARGE', 'Request body is larger than 1 MB');
+async function readBody(req: Request): Promise<{ body: any; device: { id: string; name: string } }> {
+  const bytes = await req.arrayBuffer();
+  if (bytes.byteLength > MAX_BODY) throw new ApiError(413, 'TOO_LARGE', 'Request body is larger than 1 MB');
   let body: any;
-  try { body = JSON.parse(text); } catch { throw bad('Body is not valid JSON'); }
+  try { body = JSON.parse(new TextDecoder().decode(bytes)); } catch { throw bad('Body is not valid JSON'); }
   const device = body?.device;
   if (!isId(device?.id)) throw bad('device.id is invalid');
   if (typeof device.name !== 'string' || !device.name.trim()) throw bad('device.name is required');
+  return { body, device: { id: device.id, name: device.name.trim().slice(0, 64) } };
+}
+
+async function upload(req: Request, env: Env): Promise<Response> {
+  const { body, device } = await readBody(req);
   if (!Array.isArray(body.records)) throw bad('records is not an array');
   if (body.records.length > MAX_RECORDS) throw new ApiError(413, 'TOO_LARGE', `At most ${MAX_RECORDS} records per request`);
   // 同一批裡同一個 id 出現兩次時留 revision 較大的
@@ -119,7 +128,7 @@ async function upload(req: Request, env: Env): Promise<Response> {
   await env.DB.batch([
     env.DB.prepare(`INSERT INTO devices (id, name, last_upload_at) VALUES (?1, ?2, ?3)
       ON CONFLICT (id) DO UPDATE SET name = excluded.name, last_upload_at = excluded.last_upload_at`)
-      .bind(device.id, device.name.trim().slice(0, 64), Date.now()),
+      .bind(device.id, device.name, Date.now()),
     env.DB.prepare(`INSERT INTO usage (device_id, id, revision, ts, data)
       SELECT ?1, value ->> 'id', value ->> 'revision', value ->> 'ts', value ->> 'data' FROM json_each(?2) WHERE true
       ON CONFLICT (device_id, id) DO UPDATE SET revision = excluded.revision, ts = excluded.ts, data = excluded.data
@@ -182,6 +191,37 @@ async function remove(url: URL, env: Env): Promise<Response> {
   return json({ deleted: r.meta.changes });
 }
 
+// ---- 設定 ----
+// 內容原封不動存取，不解讀：設定有哪些項目是 Shinkansen 的事，伺服器不必跟著改版
+async function getSettings(env: Env): Promise<Response> {
+  const r = await env.DB.prepare('SELECT revision, updated_at, device_id, device_name, data FROM settings WHERE id = 1').first<any>();
+  if (!r?.data) return json({ revision: r?.revision ?? 0, settings: null });
+  return json({ revision: r.revision, updatedAt: r.updated_at, device: { id: r.device_id, name: r.device_name }, settings: JSON.parse(r.data) });
+}
+
+async function saveSettings(req: Request, env: Env): Promise<Response> {
+  const { body, device } = await readBody(req);
+  const { baseRevision, settings } = body;
+  if (!Number.isSafeInteger(baseRevision) || baseRevision < 0) throw bad('baseRevision is invalid');
+  if (!settings || typeof settings !== 'object' || Array.isArray(settings)) throw bad('settings is not an object');
+  const updatedAt = Date.now();
+  // 比對版本與寫入是同一個查詢：兩台同時存時只有一台會成功
+  const r = await env.DB.prepare(`INSERT INTO settings (id, revision, updated_at, device_id, device_name, data)
+    SELECT 1, ?1 + 1, ?2, ?3, ?4, ?5 WHERE ?1 = COALESCE((SELECT revision FROM settings WHERE id = 1), 0)
+    ON CONFLICT (id) DO UPDATE SET revision = excluded.revision, updated_at = excluded.updated_at,
+      device_id = excluded.device_id, device_name = excluded.device_name, data = excluded.data
+    RETURNING revision`)
+    .bind(baseRevision, updatedAt, device.id, device.name, JSON.stringify(settings)).first<{ revision: number }>();
+  if (!r) throw new ApiError(409, 'CONFLICT', 'The settings on the server have changed');
+  return json({ revision: r.revision, updatedAt });
+}
+
+async function removeSettings(env: Env): Promise<Response> {
+  const r = await env.DB.prepare(`UPDATE settings SET revision = revision + 1, updated_at = ?1, device_id = NULL, device_name = NULL, data = NULL
+    WHERE id = 1 AND data IS NOT NULL`).bind(Date.now()).run();
+  return json({ deleted: r.meta.changes });
+}
+
 // 用量網頁顯示台幣時用的匯率。不屬於 API 規格，只給自己的網頁用。
 // 由伺服器去抓：網頁就不必連到別的網站，CSP 維持只能連自己。
 async function exchangeRate(): Promise<Response> {
@@ -206,11 +246,15 @@ async function route(req: Request, env: Env): Promise<Response> {
   await authorize(req, env);
   const key = `${req.method} ${url.pathname}`;
   if (key === 'GET /v1/info') {
-    return json({ protocol: 'shinkansen-usage', version: 1, features: ['query', 'delete'], maxRecords: MAX_RECORDS });
+    return json({ protocol: 'shinkansen-usage', version: 1, features: ['query', 'delete', 'settings'], maxRecords: MAX_RECORDS });
   }
-  if (url.pathname !== '/v1/usage') throw new ApiError(404, 'NOT_FOUND', 'Not found');
+  if (!['/v1/usage', '/v1/settings'].includes(url.pathname)) throw new ApiError(404, 'NOT_FOUND', 'Not found');
   if (!['GET', 'POST', 'DELETE'].includes(req.method)) throw new ApiError(405, 'METHOD_NOT_ALLOWED', 'Method not allowed');
   await ensureSchema(env);
+  if (url.pathname === '/v1/settings') {
+    if (req.method === 'POST') return saveSettings(req, env);
+    return req.method === 'GET' ? getSettings(env) : removeSettings(env);
+  }
   if (req.method === 'POST') return upload(req, env);
   return req.method === 'GET' ? query(url, env) : remove(url, env);
 }

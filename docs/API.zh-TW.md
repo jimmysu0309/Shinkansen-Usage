@@ -14,6 +14,7 @@ Shinkansen 會把每台裝置的翻譯用量送到你填的網址。任何照這
 | `POST /v1/usage` | 上傳紀錄 | 必要 |
 | `GET /v1/usage` | 查詢合併紀錄（`features` 含 `query`） | 選用 |
 | `DELETE /v1/usage` | 刪除紀錄（`features` 含 `delete`） | 選用 |
+| `GET`、`POST`、`DELETE /v1/settings` | 存放一份 Shinkansen 設定（`features` 含 `settings`） | 選用 |
 
 只做前兩個，就能把資料收進自己的系統。做了查詢，Shinkansen 的用量分頁才能顯示所有裝置的合併結果。
 
@@ -30,7 +31,7 @@ Shinkansen 會把每台裝置的翻譯用量送到你填的網址。任何照這
 ## GET /v1/info
 
 ```json
-{ "protocol": "shinkansen-usage", "version": 1, "features": ["query", "delete"], "maxRecords": 500 }
+{ "protocol": "shinkansen-usage", "version": 1, "features": ["query", "delete", "settings"], "maxRecords": 500 }
 ```
 
 `protocol` 與 `version` 必須跟上面一樣。`maxRecords` 是一次最多收幾筆，可省略；Shinkansen 一次最多送 200 筆。
@@ -117,10 +118,44 @@ Shinkansen 會把每台裝置的翻譯用量送到你填的網址。任何照這
 
 Shinkansen 不會呼叫這個端點：在擴充功能裡清除紀錄只清本機。
 
+## /v1/settings
+
+讓使用者把設定從一台裝置帶到另一台。所有裝置共用伺服器上的**同一份**。使用者按下按鈕時，Shinkansen 才會呼叫這些端點。
+
+`GET` 回傳存放的那一份，還沒有就回 `{ "revision": 0, "settings": null }`：
+
+```json
+{
+  "revision": 3,
+  "updatedAt": 1798000000500,
+  "device": { "id": "5b0c…", "name": "MacBook Chrome" },
+  "settings": { "targetLanguage": "ja" }
+}
+```
+
+`POST` 整份取代：
+
+```json
+{
+  "device": { "id": "5b0c…", "name": "MacBook Chrome" },
+  "baseRevision": 3,
+  "settings": { "targetLanguage": "ja" }
+}
+```
+
+- `baseRevision` 是這台裝置剛才讀到的 `revision`。跟現在的不同，代表中間有別台存過：什麼都不要改，回 409
+- 成功就把 `revision` 加 1，回 `{ "revision": 4, "updatedAt": 1798000000900 }`
+- `settings` 是 JSON 物件。**請原封不動存取**，包括 `null` 與不認得的名稱。內容由 Shinkansen 決定，會隨版本改變
+- 內容最大要能收 1 MB
+
+`DELETE` 刪掉這一份，回 `{ "deleted": 1 }`，本來就沒有則回 `0`。`revision` 不可以倒退：加 1，不要從頭算。`DELETE /v1/usage` 不會動到設定；Shinkansen 不會呼叫 `DELETE`。
+
+設定裡可能有使用者的 prompt、術語表與自動翻譯網站清單。API Key、自訂 request headers 與伺服器 token 永遠不會包含在內。
+
 ## 檢查你的伺服器
 
 ```bash
 USAGE_TOKEN=<token> node tools/check-server.mjs https://your-server.example
 ```
 
-會寫入幾筆測試資料再刪掉，逐項列出通過與否。沒有做刪除的伺服器，測試資料會留著。
+會寫入幾筆測試資料再刪掉，逐項列出通過與否。伺服器上原有的設定測完會存回去。沒有做刪除的伺服器，測試資料會留著。

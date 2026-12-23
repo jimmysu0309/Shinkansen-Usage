@@ -14,6 +14,7 @@ A browser extension cannot accept incoming connections, so Shinkansen uploads an
 | `POST /v1/usage` | Upload records | Yes |
 | `GET /v1/usage` | Read combined records (`features` contains `query`) | Optional |
 | `DELETE /v1/usage` | Delete records (`features` contains `delete`) | Optional |
+| `GET`, `POST`, `DELETE /v1/settings` | Keep one copy of the Shinkansen settings (`features` contains `settings`) | Optional |
 
 The first two are enough to collect the data in your own system. Shinkansen's Usage tab can only show all devices together if the server also supports queries.
 
@@ -30,7 +31,7 @@ The first two are enough to collect the data in your own system. Shinkansen's Us
 ## GET /v1/info
 
 ```json
-{ "protocol": "shinkansen-usage", "version": 1, "features": ["query", "delete"], "maxRecords": 500 }
+{ "protocol": "shinkansen-usage", "version": 1, "features": ["query", "delete", "settings"], "maxRecords": 500 }
 ```
 
 `protocol` and `version` must be exactly as above. `maxRecords` is the most records you accept per request and may be omitted; Shinkansen sends at most 200.
@@ -117,10 +118,44 @@ Any field not marked "always present" may be missing. API keys, source text and 
 
 Shinkansen never calls this endpoint: clearing records in the extension only clears that device.
 
+## /v1/settings
+
+Lets the user carry settings from one device to another. The server keeps **one copy** for all devices. Shinkansen calls these endpoints only when the user presses a button.
+
+`GET` answers with the stored copy, or `{ "revision": 0, "settings": null }` if there is none:
+
+```json
+{
+  "revision": 3,
+  "updatedAt": 1798000000500,
+  "device": { "id": "5b0c…", "name": "MacBook Chrome" },
+  "settings": { "targetLanguage": "ja" }
+}
+```
+
+`POST` replaces the whole copy:
+
+```json
+{
+  "device": { "id": "5b0c…", "name": "MacBook Chrome" },
+  "baseRevision": 3,
+  "settings": { "targetLanguage": "ja" }
+}
+```
+
+- `baseRevision` is the `revision` the device just read. If it is not the current one, another device saved in between: change nothing and answer 409
+- On success, add 1 to `revision` and answer `{ "revision": 4, "updatedAt": 1798000000900 }`
+- `settings` is a JSON object. **Store it and return it exactly as it came**, including `null` values and names you do not know. Its contents belong to Shinkansen and change between versions
+- Accept bodies up to 1 MB
+
+`DELETE` removes the copy and answers `{ "deleted": 1 }`, or `0` if there was none. `revision` must not go back: add 1 instead of starting over. `DELETE /v1/usage` does not touch the settings, and Shinkansen never calls `DELETE`.
+
+The settings can contain the user's prompts, glossaries and list of auto-translated sites. API keys, custom request headers and the server token are never included.
+
 ## Check your server
 
 ```bash
 USAGE_TOKEN=<token> node tools/check-server.mjs https://your-server.example
 ```
 
-It writes a few test records, deletes them, and lists every check. If your server does not support deletion, the test records stay.
+It writes a few test records, deletes them, and lists every check. Settings already on the server are put back afterwards. If your server does not support deletion, the test records stay.

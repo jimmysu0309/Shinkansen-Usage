@@ -57,6 +57,36 @@ describe('上傳', () => {
   });
 });
 
+describe('設定', () => {
+  const put = (body: unknown) => call('/v1/settings', { method: 'POST', body: JSON.stringify(body) });
+  const get = async () => (await call('/v1/settings')).json() as Promise<any>;
+  it('讀、寫、刪都要 token', async () => {
+    for (const method of ['GET', 'POST', 'DELETE']) expect((await call('/v1/settings', { method }, 'nope')).status).toBe(401);
+  });
+  it('同時存只有一台成功；刪除後版本號不倒退，也不影響用量紀錄', async () => {
+    expect(await get()).toEqual({ revision: 0, settings: null });
+    const both = await Promise.all(['a', 'b'].map((v) => put({ device, baseRevision: 0, settings: { v } })));
+    expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
+    await post({ device: { id: 'keep', name: 'Keep' }, records: [rec('a')] });
+    expect(await (await call('/v1/settings', { method: 'DELETE' })).json()).toEqual({ deleted: 1 });
+    expect(await get()).toEqual({ revision: 2, settings: null });
+    expect((await put({ device, baseRevision: 1, settings: {} })).status).toBe(409);
+    expect(((await (await call('/v1/usage?device=keep')).json()) as any).records).toHaveLength(1);
+  });
+  it('刪除全部用量不會動到設定', async () => {
+    const { revision } = await get();
+    await put({ device, baseRevision: revision, settings: { keep: true } });
+    await call('/v1/usage?all=true', { method: 'DELETE' });
+    expect((await get()).settings).toEqual({ keep: true });
+  });
+  it('不合格的內容 400；大小以位元組計算，超過 1 MB 回 413', async () => {
+    for (const c of [null, { settings: {} }, { device, settings: {} }, { device, baseRevision: -1, settings: {} }, { device, baseRevision: 0 }, { device, baseRevision: 0, settings: 'x' }]) {
+      expect((await put(c)).status, JSON.stringify(c)).toBe(400);
+    }
+    expect((await put({ device, baseRevision: 0, settings: { t: '字'.repeat(400_000) } })).status).toBe(413);
+  });
+});
+
 describe('匯率', () => {
   afterEach(() => { vi.restoreAllMocks(); });
   const rate = () => worker.fetch(new Request('https://usage.test/rate', { headers: { Authorization: `Bearer ${TOKEN}` } }) as any, env as any);

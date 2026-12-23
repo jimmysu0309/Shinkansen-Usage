@@ -69,7 +69,7 @@ th { font-size: 13px; font-weight: 500; color: var(--sub); }
 a { color: var(--accent); }
 .tag { font-size: 12px; color: var(--sub); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; margin-right: 6px; }
 #pager { justify-content: center; margin-top: 12px; }
-#danger { margin-top: 32px; }
+#danger, #settings { margin-top: 32px; }
 @media (max-width: 720px) {
   .cards, .two { grid-template-columns: minmax(0, 1fr); }
   .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -129,6 +129,7 @@ a { color: var(--accent); }
   </div>
   <div id="danger"><button class="del" id="del-all" data-t="delAll"></button></div>
 </div>
+<div class="bar" id="settings" hidden><span class="sub" id="settings-info"></span><button class="del" id="del-settings" data-t="delSettings"></button></div>
 </main>
 <script src="/app.js"></script>
 </body>

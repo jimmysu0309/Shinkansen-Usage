@@ -24,6 +24,8 @@ const T = zh ? {
   rate: (r) => '匯率 1 USD = ' + r + ' TWD，來源：', rateFail: (r) => '抓不到最新匯率，暫用 1 USD = ' + r + ' TWD',
   confirm: (n) => '要從伺服器刪除「' + n + '」的所有用量紀錄嗎？此操作無法復原。',
   confirmAll: '要從伺服器刪除所有裝置的全部用量紀錄嗎？不限目前的期間與篩選條件，此操作無法復原。',
+  delSettings: '刪除設定', settings: (n, t) => '伺服器上存放的 Shinkansen 設定：' + n + '，' + t,
+  confirmSettings: '要刪除存放在伺服器上的 Shinkansen 設定嗎？各裝置目前的設定不受影響，但其他裝置之後無法再套用這份設定。此操作無法復原。',
   csvHead: ['時間', '網站標題', 'URL', '模型', '輸入 tokens', '輸出 tokens', '計費輸入 tokens', '費用（USD）', '段落數', '本地快取命中', '耗時（秒）', '裝置'],
 } : {
   token: 'Access token', open: 'Open', reload: 'Reload', logout: 'Log out',
@@ -43,6 +45,8 @@ const T = zh ? {
   rate: (r) => '1 USD = ' + r + ' TWD, ', rateFail: (r) => 'Could not get the latest rate, using 1 USD = ' + r + ' TWD',
   confirm: (n) => 'Delete all usage records of "' + n + '" from the server? This cannot be undone.',
   confirmAll: 'Delete every usage record of all devices from the server, regardless of the current period and filters? This cannot be undone.',
+  delSettings: 'Delete settings', settings: (n, t) => 'Shinkansen settings stored on this server: ' + n + ', ' + t,
+  confirmSettings: 'Delete the Shinkansen settings stored on this server? Your devices keep their current settings, but other devices can no longer apply this copy. This cannot be undone.',
   csvHead: ['Time', 'Title', 'URL', 'Model', 'Input tokens', 'Output tokens', 'Billed input tokens', 'Cost (USD)', 'Segments', 'Local cache hits', 'Duration (s)', 'Device'],
 };
 const $ = (id) => document.getElementById(id);
@@ -405,7 +409,16 @@ async function load() {
     fillSelect($('device'), T.allDevices, devices.map((d) => [d.id, d.name]));
     $('danger').hidden = !devices.length;
     render();
+    loadSettings(mine);
   } catch (e) { if (mine === seq) fail(e); }
+}
+// 只顯示是哪台、何時存的；內容不列出來。讀不到不影響用量
+async function loadSettings(mine) {
+  let s = null;
+  try { s = await api('/v1/settings'); } catch { /* 當成沒有 */ }
+  if (mine !== seq) return;
+  $('settings').hidden = !(s && s.settings);
+  if (s && s.settings) $('settings-info').textContent = T.settings(s.device.name, new Date(s.updatedAt).toLocaleString());
 }
 async function remove(question, query) {
   if (!confirm(question)) return;
@@ -418,7 +431,7 @@ function fail(e) {
 function logout() {
   seq++; token = ''; records = []; before = []; devices = []; filtered = [];
   sessionStorage.removeItem(KEY); $('token').value = ''; $('msg').textContent = '';
-  $('login').hidden = false; $('app').hidden = $('data').hidden = true;
+  $('login').hidden = false; $('app').hidden = $('data').hidden = $('settings').hidden = true;
 }
 
 // ---- 事件 ----
@@ -439,6 +452,10 @@ $('prev').onclick = () => { pageNo--; renderDetail(); $('h-detail').scrollIntoVi
 $('next').onclick = () => { pageNo++; renderDetail(); $('h-detail').scrollIntoView(); };
 $('csv').onclick = exportCsv;
 $('del-all').onclick = () => remove(T.confirmAll, 'all=true');
+$('del-settings').onclick = async () => {
+  if (!confirm(T.confirmSettings)) return;
+  try { await api('/v1/settings', 'DELETE'); loadSettings(seq); } catch (e) { fail(e); }
+};
 $('logout').onclick = logout;
 let width = innerWidth;
 addEventListener('resize', () => { if (innerWidth !== width) { width = innerWidth; if (!$('app').hidden) drawChart(); } });
