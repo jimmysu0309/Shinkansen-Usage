@@ -16,6 +16,8 @@ You host the server yourself. The data stays in your own account and the author 
 
 The database is created automatically.
 
+If the page says it cannot fetch the repository contents, your network has usually used up GitHub's anonymous request limit (60 per hour, shared by every device on that network). Wait up to an hour and try again, switch networks (a phone hotspot, for example), or deploy from the command line as shown below.
+
 <details>
 <summary>Deploy from the command line</summary>
 
